@@ -102,6 +102,7 @@ public final class WeekPager extends FrameLayout {
      if (index + next >= firstIndex && index + next <= lastIndex) {
       index += next;
       position(offset + next * getWidth());
+      refreshCurrentTime();
       changed.accept(index);
      }
     }
@@ -173,6 +174,7 @@ public final class WeekPager extends FrameLayout {
     index += next;
     position(0);
     if (next != 0) {
+     refreshCurrentTime();
      changed.accept(index);
      post(() -> {
       if (!disposed) {

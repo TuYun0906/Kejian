@@ -3,6 +3,7 @@ package cn.kejian;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.text.SpannableString;
 import android.text.StaticLayout;
@@ -14,6 +15,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -33,6 +35,7 @@ public final class TimetableView extends View {
  private final ScheduleRepository.Week week;
  private final Selected selected;
  private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+ private final Path clipPath = new Path();
  private final List<RectF> bounds = new ArrayList<>();
  private final List<ScheduleLogic.Course> entries = new ArrayList<>();
 
@@ -53,7 +56,7 @@ public final class TimetableView extends View {
 
  private float d(float x) { return x * getResources().getDisplayMetrics().density; }
  private float gutter() { return d(UiKit.wide(getContext()) ? 34 : 30); }
- private float head() { return d(42); }
+ private float head() { return d(getHeight() > 0 && getHeight() < d(420) ? 36 : 42); }
 
  private void centered(Canvas c, String value, float x, float y, float size, int color, int weight) {
   p.setTextSize(size);
@@ -79,19 +82,9 @@ public final class TimetableView extends View {
   lines[0] = head;
   for (int i = 0; i < repo.starts.length; i++) lines[i + 1] = lines[i] + (repo.starts[i].isEmpty() ? 0 : rh);
 
-  LocalDate today = LocalDate.now(ScheduleLogic.ZONE);
+  LocalDateTime nowDt = LocalDateTime.now(ScheduleLogic.ZONE);
+  LocalDate today = nowDt.toLocalDate();
   String[] ds = {"一", "二", "三", "四", "五", "六", "日"};
-
-  // Today column subtle full-height wash.
-  for (int day = 0; day < 7; day++) {
-   LocalDate date = week.start.plusDays(day);
-   float x = gutter + day * cw;
-   if (date.equals(today)) {
-    p.setStyle(Paint.Style.FILL);
-    p.setColor(UiKit.alpha(UiKit.BRAND, UiKit.dark ? .05f : .03f));
-    c.drawRect(x, head, x + cw, getHeight(), p);
-   }
-  }
 
   // Header & gutter hairlines.
   p.setStyle(Paint.Style.STROKE);
@@ -100,21 +93,36 @@ public final class TimetableView extends View {
   c.drawLine(0, head, getWidth(), head, p);
   c.drawLine(gutter, 0, gutter, getHeight(), p);
 
-  // Day headers.
+  // Day headers (compact date capsule on today instead of heavy full-column tint).
   p.setStyle(Paint.Style.FILL);
+  int accentColor = UiKit.accentText();
   for (int day = 0; day < 7; day++) {
    LocalDate date = week.start.plusDays(day);
    float x = gutter + day * cw;
    boolean isToday = date.equals(today);
-   if (isToday) {
-    p.setColor(UiKit.tint(UiKit.BRAND));
-    c.drawRoundRect(new RectF(x + d(2.5f), d(4), x + cw - d(2.5f), head - d(4)), d(12), d(12), p);
-   }
+   String dayLabel = "周" + ds[day];
+   String dateLabel = date.getMonthValue() + "/" + date.getDayOfMonth();
+   float titleSize = Math.min(d(12), cw / 3f);
+   float dateSize = Math.min(d(10), cw / 3.2f);
    p.setTextAlign(Paint.Align.CENTER);
-   int titleColor = isToday ? UiKit.accentText() : UiKit.INK_2;
-   int subColor = isToday ? UiKit.accentText() : UiKit.MUTED;
-   centered(c, "周" + ds[day], x + cw / 2f, head * .34f, Math.min(d(12), cw / 3f), titleColor, isToday ? 700 : 600);
-   centered(c, date.getMonthValue() + "/" + date.getDayOfMonth(), x + cw / 2f, head * .72f, Math.min(d(10), cw / 3.2f), subColor, isToday ? 500 : 400);
+   centered(c, dayLabel, x + cw / 2f, head * .31f, titleSize,
+    isToday ? accentColor : UiKit.INK_2, isToday ? 700 : 600);
+   if (isToday) {
+    p.setTextSize(dateSize);
+    p.setTypeface(UiKit.font(600));
+    p.setFontFeatureSettings("tnum");
+    float textWidth = p.measureText(dateLabel);
+    float pillW = Math.min(cw - d(6), Math.max(textWidth + d(12), d(32)));
+    float pillH = d(16.5f);
+    float pillCx = x + cw / 2f;
+    float pillCy = head * .72f;
+    p.setColor(UiKit.dark ? UiKit.alpha(accentColor, .18f) : UiKit.alpha(UiKit.BRAND, .11f));
+    c.drawRoundRect(new RectF(pillCx - pillW / 2f, pillCy - pillH / 2f,
+     pillCx + pillW / 2f, pillCy + pillH / 2f), pillH / 2f, pillH / 2f, p);
+    centered(c, dateLabel, pillCx, pillCy, dateSize, accentColor, 600);
+   } else {
+    centered(c, dateLabel, x + cw / 2f, head * .72f, dateSize, UiKit.MUTED, 400);
+   }
    p.setTextAlign(Paint.Align.LEFT);
   }
 
@@ -145,7 +153,26 @@ public final class TimetableView extends View {
    p.setTextAlign(Paint.Align.LEFT);
   }
 
-  // Course blocks.
+  // Layer 1: Subtle current-time guide behind course blocks so it never slashes through cards.
+  boolean inThisWeek = !today.isBefore(week.start) && !today.isAfter(week.end);
+  int todayIndex = inThisWeek ? (int) ChronoUnit.DAYS.between(week.start, today) : -1;
+  float timeY = inThisWeek ? currentTimeY(lines, rh, nowDt.toLocalTime()) : -1;
+  boolean showTime = inThisWeek && timeY >= head && timeY <= getHeight();
+  if (showTime) {
+   p.setStyle(Paint.Style.STROKE);
+   p.setStrokeCap(Paint.Cap.ROUND);
+   p.setStrokeWidth(d(.75f));
+   p.setColor(UiKit.alpha(accentColor, UiKit.dark ? .14f : .11f));
+   c.drawLine(gutter, timeY, getWidth(), timeY, p);
+
+   float tx = gutter + todayIndex * cw;
+   p.setStrokeWidth(d(1.2f));
+   p.setColor(UiKit.alpha(accentColor, UiKit.dark ? .46f : .40f));
+   c.drawLine(tx + d(2), timeY, tx + cw - d(2), timeY, p);
+   p.setStrokeCap(Paint.Cap.BUTT);
+  }
+
+  // Layer 2: Course blocks (with subtle active elapsed wash & live corner dot).
   float blockInset = d(UiKit.wide(getContext()) ? 2 : 1.5f);
   float blockRadius = d(UiKit.wide(getContext()) ? 12 : 10);
   float stripWidth = d(2.5f);
@@ -163,13 +190,25 @@ public final class TimetableView extends View {
 
     int color = palette.color(course.name);
     int fill = UiKit.dark ? UiKit.blend(UiKit.SURFACE, color, .26f) : UiKit.tint(color);
+    boolean isActive = !nowDt.isBefore(course.start()) && nowDt.isBefore(course.end());
+
     p.setStyle(Paint.Style.FILL);
     p.setColor(fill);
     c.drawRoundRect(r, blockRadius, blockRadius, p);
 
+    if (isActive && showTime && timeY > r.top) {
+     c.save();
+     clipPath.reset();
+     clipPath.addRoundRect(r, blockRadius, blockRadius, Path.Direction.CW);
+     c.clipPath(clipPath);
+     p.setColor(UiKit.alpha(color, UiKit.dark ? .15f : .10f));
+     c.drawRect(r.left, r.top, r.right, Math.min(r.bottom, timeY), p);
+     c.restore();
+    }
+
     p.setStyle(Paint.Style.STROKE);
-    p.setStrokeWidth(d(.8f));
-    p.setColor(UiKit.alpha(color, UiKit.dark ? .35f : .22f));
+    p.setStrokeWidth(d(isActive ? 1.2f : .8f));
+    p.setColor(UiKit.alpha(color, isActive ? (UiKit.dark ? .72f : .52f) : (UiKit.dark ? .35f : .22f)));
     c.drawRoundRect(r, blockRadius, blockRadius, p);
 
     p.setStyle(Paint.Style.FILL);
@@ -177,30 +216,31 @@ public final class TimetableView extends View {
     float stripPadY = Math.min(d(6), r.height() * .18f);
     c.drawRoundRect(new RectF(r.left, r.top + stripPadY, r.left + stripWidth, r.bottom - stripPadY), d(1.5f), d(1.5f), p);
 
+    if (isActive && r.width() >= d(18) && r.height() >= d(18)) {
+     float dotCx = r.right - d(6.5f), dotCy = r.top + d(6.5f);
+     p.setColor(UiKit.alpha(color, .28f));
+     c.drawCircle(dotCx, dotCy, d(4.5f), p);
+     p.setColor(color);
+     c.drawCircle(dotCx, dotCy, d(2.2f), p);
+    }
+
     bounds.add(r);
     entries.add(course);
     drawCourseText(c, r, course, color);
    }
   }
 
-  // Current-time indicator line across today's column.
-  if (!today.isBefore(week.start) && !today.isAfter(week.end)) {
-   int todayIndex = (int) ChronoUnit.DAYS.between(week.start, today);
-   float timeY = currentTimeY(lines, rh);
-   if (timeY >= head && timeY <= getHeight()) {
-    float tx = gutter + todayIndex * cw;
-    p.setStyle(Paint.Style.STROKE);
-    p.setStrokeWidth(d(1.5f));
-    p.setColor(UiKit.BRAND);
-    c.drawLine(tx + d(2), timeY, tx + cw - d(2), timeY, p);
-    p.setStyle(Paint.Style.FILL);
-    c.drawCircle(tx + d(3), timeY, d(3), p);
-   }
+  // Layer 3: Gutter anchor dot for current time.
+  if (showTime) {
+   p.setStyle(Paint.Style.FILL);
+   p.setColor(UiKit.alpha(accentColor, .20f));
+   c.drawCircle(gutter, timeY, d(4.5f), p);
+   p.setColor(accentColor);
+   c.drawCircle(gutter, timeY, d(2.2f), p);
   }
  }
 
- private float currentTimeY(float[] lines, float rh) {
-  LocalTime now = LocalTime.now(ScheduleLogic.ZONE);
+ private float currentTimeY(float[] lines, float rh, LocalTime now) {
   int firstIdx = -1, lastIdx = -1;
   for (int i = 0; i < repo.starts.length; i++) {
    if (repo.starts[i].isEmpty() || i >= repo.ends.length || repo.ends[i].isEmpty()) continue;

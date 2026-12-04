@@ -107,6 +107,15 @@ final class NotesView extends LinearLayout {
   refresh();
  }
 
+ @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+  int max = dp(1080);
+  if (UiKit.wide(getContext()) && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED
+      && MeasureSpec.getSize(widthMeasureSpec) > max) {
+   widthMeasureSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.getMode(widthMeasureSpec));
+  }
+  super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+ }
+
  private int dp(float n) { return UiKit.dp(activity, n); }
 
  private void rebuildChips() {
@@ -417,7 +426,8 @@ final class NotesView extends LinearLayout {
  }
 
  private void group(List<JSONObject> notes) {
-  int cols = !grid ? 1 : (UiKit.wide(activity) ? 3 : 2);
+  int widthDp = activity.getResources().getConfiguration().screenWidthDp;
+  int cols = !grid ? 1 : (widthDp >= 960 ? 4 : (widthDp >= 640 ? 3 : 2));
   LinearLayout row = new LinearLayout(activity);
   LinearLayout[] columns = new LinearLayout[cols];
   for (int c = 0; c < cols; c++) {

@@ -158,12 +158,13 @@ public class MainActivity extends Activity {
   });
 
   // Top bar.
+  boolean wide = UiKit.wide(this), compact = UiKit.compactHeight(this);
   LinearLayout toolbar = UiKit.row(this);
-  toolbar.setPadding(dp(20), dp(12), dp(16), dp(8));
+  toolbar.setPadding(dp(wide ? 24 : 20), dp(compact ? 6 : 12), dp(wide ? 20 : 16), dp(compact ? 4 : 8));
   LinearLayout titles = column();
   titles.addView(UiKit.label(this, "课间  ·  " + headerDate(), 12, muted, 500));
   TextView title = UiKit.label(this, settings ? "更多" : (notes ? "备忘" : (weekly ? "课表" : "今日")),
-   weekly && !settings ? 24 : 28, ink, 700);
+   (weekly && !settings) || compact ? 22 : 28, ink, 700);
   title.setPadding(0, dp(2), 0, 0);
   titles.addView(title);
   toolbar.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
@@ -201,10 +202,10 @@ public class MainActivity extends Activity {
   dockFrom = -1;
   dockPressTime = 0;
   LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(
-   Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(40)), dp(60));
+   Math.min(dp(360), getResources().getDisplayMetrics().widthPixels - dp(40)), dp(compact ? 54 : 60));
   int dockPosition = getSharedPreferences("appearance", 0).getInt("dockPosition", 0);
   np.gravity = dockPosition == 2 ? Gravity.LEFT : dockPosition == 3 ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL;
-  np.setMargins(dp(12), dp(6), dp(12), dp(10));
+  np.setMargins(dp(12), dp(compact ? 4 : 6), dp(12), dp(compact ? 6 : 10));
   if (!getSharedPreferences("appearance", 0).getBoolean("dockHidden", false)) {
    if (dockPosition == 1) root.addView(nav, 1, np);
    else root.addView(nav, np);
@@ -221,7 +222,13 @@ public class MainActivity extends Activity {
   } else if (notes) {
    NotesView memo = new NotesView(this);
    currentMemo = memo;
-   content.addView(memo);
+   if (wide) {
+    LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+    mp.gravity = Gravity.CENTER_HORIZONTAL;
+    content.addView(memo, mp);
+   } else {
+    content.addView(memo);
+   }
    memo.attachCreateMenu((FrameLayout) scroll.getParent());
    content.setPadding(dp(side), 0, dp(side), dp(96));
    content.setOnClickListener(v -> memo.clearSelection());
@@ -278,28 +285,50 @@ public class MainActivity extends Activity {
   return label;
  }
 
+ private LinearLayout capped(int orientation, int maxDp) {
+  LinearLayout box = new LinearLayout(this) {
+   @Override protected void onMeasure(int widthSpec, int heightSpec) {
+    int max = dp(maxDp);
+    if (MeasureSpec.getMode(widthSpec) != MeasureSpec.UNSPECIFIED && MeasureSpec.getSize(widthSpec) > max) {
+     widthSpec = MeasureSpec.makeMeasureSpec(max, MeasureSpec.getMode(widthSpec));
+    }
+    super.onMeasure(widthSpec, heightSpec);
+   }
+  };
+  box.setOrientation(orientation);
+  return box;
+ }
+
  private void renderToday() {
   LocalDate day = now().toLocalDate();
+  boolean twoPane = UiKit.twoPane(this), wide = UiKit.wide(this);
   LinearLayout leftCol = content;
   LinearLayout rightCol = content;
-  if (UiKit.wide(this)) {
-   LinearLayout split = UiKit.row(this);
+  if (twoPane) {
+   LinearLayout split = capped(LinearLayout.HORIZONTAL, 1040);
    split.setGravity(Gravity.TOP);
-   int maxWidth = Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(960));
-   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(maxWidth, -2);
+   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
    sp.gravity = Gravity.CENTER_HORIZONTAL;
    content.addView(split, sp);
    leftCol = column();
    rightCol = column();
    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, .44f);
-   lp.setMarginEnd(dp(20));
+   lp.setMarginEnd(dp(24));
    split.addView(leftCol, lp);
    split.addView(rightCol, new LinearLayout.LayoutParams(0, -2, .56f));
+  } else if (wide) {
+   LinearLayout frame = capped(LinearLayout.VERTICAL, 640);
+   LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+   fp.gravity = Gravity.CENTER_HORIZONTAL;
+   content.addView(frame, fp);
+   leftCol = frame;
+   rightCol = frame;
   }
 
   // Hero card.
   LinearLayout hero = column();
-  hero.setPadding(dp(18), dp(18), dp(18), dp(18));
+  int heroPad = wide && !twoPane ? dp(22) : dp(18);
+  hero.setPadding(heroPad, heroPad, heroPad, heroPad);
   hero.setBackground(UiKit.outlined(this, UiKit.SURFACE, 26, UiKit.LINE));
   LinearLayout heading = UiKit.row(this);
   heroName = UiKit.label(this, "", 22, ink, 700);
@@ -313,7 +342,8 @@ public class MainActivity extends Activity {
   hero.addView(heading);
 
   progress = new ProgressCircle(this);
-  LinearLayout.LayoutParams ring = new LinearLayout.LayoutParams(dp(148), dp(148));
+  int ringSize = dp(wide && !twoPane ? 160 : 148);
+  LinearLayout.LayoutParams ring = new LinearLayout.LayoutParams(ringSize, ringSize);
   ring.gravity = Gravity.CENTER;
   ring.topMargin = dp(14);
   ring.bottomMargin = dp(12);
@@ -417,7 +447,7 @@ public class MainActivity extends Activity {
    empty.setGravity(Gravity.CENTER);
    empty.setPadding(0, dp(36), 0, dp(24));
    rightCol.addView(empty);
-  } else if (UiKit.wide(this) && visibleToday.isEmpty()) {
+  } else if (twoPane && visibleToday.isEmpty()) {
    LinearLayout card = UiKit.card(this);
    card.addView(UiKit.empty(this, repo.known(day) ? Glyph.Shape.SPARKLE : Glyph.Shape.CALENDAR,
     repo.known(day) ? "今日暂无课程" : "尚未导入课表",
@@ -725,7 +755,7 @@ public class MainActivity extends Activity {
   ScheduleRepository.Week week = repo.weeks.get(weekIndex);
 
   LinearLayout controls = UiKit.row(this);
-  controls.setPadding(dp(4), dp(2), dp(4), dp(8));
+  controls.setPadding(dp(4), dp(2), dp(4), dp(UiKit.compactHeight(this) ? 4 : 8));
   controls.addView(UiKit.iconButton(this, Glyph.Shape.CHEVRON_LEFT, "上一周", () -> slideWeek(-1)),
    new LinearLayout.LayoutParams(dp(40), dp(40)));
 
@@ -1111,21 +1141,28 @@ public class MainActivity extends Activity {
  // ---- Settings page, preference panels and info sheets live below this line. ----
 
  private void renderSettings() {
+  boolean twoPane = UiKit.twoPane(this), wide = UiKit.wide(this);
   LinearLayout leftCol = content;
   LinearLayout rightCol = content;
-  if (UiKit.wide(this)) {
-   LinearLayout split = UiKit.row(this);
+  if (twoPane) {
+   LinearLayout split = capped(LinearLayout.HORIZONTAL, 960);
    split.setGravity(Gravity.TOP);
-   int maxWidth = Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(880));
-   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(maxWidth, -2);
+   LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
    sp.gravity = Gravity.CENTER_HORIZONTAL;
    content.addView(split, sp);
    leftCol = column();
    rightCol = column();
    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, .40f);
-   lp.setMarginEnd(dp(20));
+   lp.setMarginEnd(dp(24));
    split.addView(leftCol, lp);
    split.addView(rightCol, new LinearLayout.LayoutParams(0, -2, .60f));
+  } else if (wide) {
+   LinearLayout frame = capped(LinearLayout.VERTICAL, 640);
+   LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+   fp.gravity = Gravity.CENTER_HORIZONTAL;
+   content.addView(frame, fp);
+   leftCol = frame;
+   rightCol = frame;
   }
 
   // Horizontal profile card.
@@ -1174,7 +1211,9 @@ public class MainActivity extends Activity {
   leftCol.addView(toolbox, toolboxLayout);
 
   // Display & Appearance.
-  rightCol.addView(UiKit.sectionTitle(this, "显示与外观"));
+  TextView firstSection = UiKit.sectionTitle(this, "显示与外观");
+  if (twoPane) firstSection.setPadding(dp(6), dp(4), dp(6), dp(8));
+  rightCol.addView(firstSection);
   LinearLayout appearanceGroup = UiKit.group(this);
   appearanceGroup.addView(UiKit.row(this, Glyph.Shape.SPARKLE, 0xffc2669a, "今日课程显示",
    "自定义首页卡片内容", UiKit.chevron(this), this::showTodayDisplaySettings));
@@ -1228,7 +1267,7 @@ public class MainActivity extends Activity {
   rightCol.addView(otherGroup);
 
   if (!preview) {
-   addScheduleMetadata(UiKit.wide(this) ? leftCol : rightCol);
+   addScheduleMetadata(twoPane ? leftCol : rightCol);
   }
  }
 

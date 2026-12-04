@@ -87,6 +87,13 @@ public final class UiKit {
 
  public static int dp(Context c,float n){return (int)(n*c.getResources().getDisplayMetrics().density+.5f);}
  static boolean wide(Context c){return c.getResources().getConfiguration().screenWidthDp>=600;}
+ static boolean twoPane(Context c){
+  android.content.res.Configuration cfg=c.getResources().getConfiguration();
+  return (cfg.screenWidthDp>=720&&cfg.screenWidthDp>cfg.screenHeightDp)||cfg.screenWidthDp>=960;
+ }
+ static boolean compactHeight(Context c){
+  return c.getResources().getConfiguration().screenHeightDp<560;
+ }
 
  private static final Typeface[] FACES=new Typeface[10];
  /** Weight 400 regular, 500 medium, 700 bold. */

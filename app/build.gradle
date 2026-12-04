@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
  namespace 'cn.kejian'
  compileSdk 35
- defaultConfig { applicationId 'cn.kejian'; minSdk 29; targetSdk 35; versionCode 46; versionName '0.8.28-preview' }
+ defaultConfig { applicationId 'cn.kejian'; minSdk 29; targetSdk 35; versionCode 47; versionName '0.8.29-preview' }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
