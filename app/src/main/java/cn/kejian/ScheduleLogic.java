@@ -4,7 +4,7 @@ import java.util.*;
 public final class ScheduleLogic {
  public static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
  public static final String[] START={"08:00","09:00","10:10","11:10","14:10","15:10","16:10","17:10","19:00","20:00"};
- public static final String[] END={"08:50","09:50","11:00","12:00","15:00","16:00","17:00","18:00","19:50","20:50"};
+ public static final String[] END={"08:50","09:50","11:00","12:00","15:00","15:50","17:00","18:00","19:50","20:50"};
  public static final class Course {
   public final String id,name,room,teacher;public final LocalDate date;public final int first,last;
   private final String[] starts,ends;
@@ -34,5 +34,7 @@ public final class ScheduleLogic {
  public static List<Course> onDate(List<Course> all,LocalDate d){List<Course> out=new ArrayList<>();for(Course c:all)if(c.date.equals(d))out.add(c);out.sort(Comparator.comparing(Course::start));return out;}
  public static Course next(List<Course> all,LocalDateTime now){return all.stream().filter(c->c.date.equals(now.toLocalDate())&&c.start().isAfter(now)).min(Comparator.comparing(Course::start)).orElse(null);}
  public static List<Course> conflicts(List<Course> courses){Set<Integer> indices=new HashSet<>();for(int i=0;i<courses.size();i++)for(int j=i+1;j<courses.size();j++)if(courses.get(i).start().isBefore(courses.get(j).end())&&courses.get(j).start().isBefore(courses.get(i).end())){indices.add(i);indices.add(j);}List<Course> out=new ArrayList<>();for(int i=0;i<courses.size();i++)if(indices.contains(i))out.add(courses.get(i));return out;}
- public static List<Course> visibleToday(List<Course> all,LocalDateTime now){List<Course> out=new ArrayList<>();Course previous=null;for(Course c:onDate(all,now.toLocalDate())){if(!c.end().isAfter(now)){if(previous==null||c.end().isAfter(previous.end()))previous=c;}else out.add(c);}if(previous!=null)out.add(0,previous);return out;}
+ public static List<Course> visibleToday(List<Course> all,LocalDateTime now){
+  return onDate(all,now.toLocalDate());
+ }
 }

@@ -23,7 +23,6 @@ public final class ScheduleRepository {
  private static AtomicFile file(Context c,School school){return new AtomicFile(new File(c.getFilesDir(),switch(school){
   case WFU -> "schedule.json";
   case AUST -> "schedule-aust.json";
-  case GENERAL -> "schedule-general.json";
  }));}
  public static ScheduleRepository parse(JSONObject data)throws Exception {ScheduleRepository r=new ScheduleRepository();r.decode(data);return r;}
  private ScheduleRepository(){}

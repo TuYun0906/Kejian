@@ -30,7 +30,8 @@ final class DrawingCanvas extends View {
 
  DrawingCanvas(Context context,Bitmap base,String baseName,JSONArray history)throws JSONException{
   super(context);this.base=base;this.baseName=baseName;
-  setBackgroundColor(UiKit.SURFACE);
+  setBackground(UiKit.outlined(context,UiKit.SURFACE,18,UiKit.LINE));
+  setClipToOutline(true);
   paint.setStyle(Paint.Style.STROKE);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
   for(int i=0;i<history.length();i++){
    JSONObject item=history.getJSONObject(i);
