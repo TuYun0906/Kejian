@@ -255,8 +255,8 @@ public final class TimetableView extends View {
    LocalTime e = LocalTime.parse(repo.ends[i]);
    if (!now.isAfter(s)) return lines[i];
    if (!now.isAfter(e)) {
-    long total = Math.max(1, Duration.between(s, e).toSeconds());
-    float frac = (float) Duration.between(s, now).toSeconds() / total;
+    long total = Math.max(1, Duration.between(s, e).getSeconds());
+    float frac = (float) Duration.between(s, now).getSeconds() / total;
     return lines[i] + rh * frac;
    }
   }
