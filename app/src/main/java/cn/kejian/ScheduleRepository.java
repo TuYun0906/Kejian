@@ -13,7 +13,7 @@ public final class ScheduleRepository {
  public final List<ScheduleLogic.Course> courses=new ArrayList<>();
  public final List<Week> weeks=new ArrayList<>();
  School school=School.WFU;
- String[] starts=ScheduleLogic.START,ends=ScheduleLogic.END;
+ String[] starts=ScheduleLogic.startsFor(School.WFU),ends=ScheduleLogic.endsFor(School.WFU);
  public long updated; public boolean corrupt=false; public JSONObject raw;
  public static final class Week {
   public int number;public LocalDate start,end; public String state;
@@ -30,6 +30,10 @@ public final class ScheduleRepository {
  public boolean known(LocalDate d){for(Week w:weeks)if(!d.isBefore(w.start)&&!d.isAfter(w.end))return w.known();return false;}
  private void decode(JSONObject data)throws Exception {
   school=School.from(data);
+  // One source uses a fixed campus timetable without returning a periods array.
+  // Resolve that timetable from the selected school before decoding courses.
+  starts=ScheduleLogic.startsFor(school);
+  ends=ScheduleLogic.endsFor(school);
   if(school!=School.WFU){
    JSONArray times=data.getJSONArray("periods");
    if(times.length()>24)throw new JSONException("节次过多");

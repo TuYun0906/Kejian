@@ -5,6 +5,11 @@ public final class ScheduleLogic {
  public static final ZoneId ZONE=ZoneId.of("Asia/Shanghai");
  public static final String[] START={"08:00","09:00","10:10","11:10","14:10","15:10","16:10","17:10","19:00","20:00"};
  public static final String[] END={"08:50","09:50","11:00","12:00","15:00","15:50","17:00","18:00","19:50","20:50"};
+ /** The WFU timetable starts its first afternoon period at 14:00. */
+ public static final String[] WFU_START={"08:00","09:00","10:10","11:10","14:00","15:00","16:10","17:10","19:00","20:00"};
+ public static final String[] WFU_END={"08:50","09:50","11:00","12:00","14:50","15:50","17:00","18:00","19:50","20:50"};
+ public static String[] startsFor(School school){return school==School.WFU?WFU_START:START;}
+ public static String[] endsFor(School school){return school==School.WFU?WFU_END:END;}
  public static final class Course {
   public final String id,name,room,teacher;public final LocalDate date;public final int first,last;
   private final String[] starts,ends;
