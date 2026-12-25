@@ -13,7 +13,7 @@ public class ImportActivity extends Activity {
  private boolean smsMode=false;private long smsUntil=0;private Button modeButton,sendSms,refreshCaptcha;private EditText account,password,captcha;private ImageView captchaImage;private boolean ready=false,authBusy=false;private int authChecks=0;private WebView web;private TextView status;private Button fetch;private final Handler handler=new Handler(Looper.getMainLooper());private boolean busy=false,closed=false;private long deadline;
  private static final String HOST="e.wfu.edu.cn";
  private boolean trusted(String url){try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&HOST.equals(u.getHost());}catch(Exception e){return false;}}
- @Override public void onCreate(Bundle state){super.onCreate(state);UiKit.apply(this);getWindow().getDecorView().setSystemUiVisibility(UiKit.dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);getWindow().setNavigationBarColor(UiKit.BG);getWindow().setStatusBarColor(UiKit.BG);
+ @Override public void onCreate(Bundle state){super.onCreate(state);
   LoginForm form=new LoginForm(this,School.WFU,()->busy||authBusy,this::login,()->authenticate("refresh"));
   LinearLayout root=form.root;
   status=form.status;account=form.account;password=form.password;captcha=form.code;
@@ -80,13 +80,13 @@ public class ImportActivity extends Activity {
   if(missing.isEmpty()){commit(data);return;}
   String[] labels=new String[missing.size()];boolean[] checks=new boolean[labels.length];Arrays.fill(checks,true);for(int i=0;i<labels.length;i++)labels[i]="第"+weeks.getJSONObject(missing.get(i)).getInt("number")+"周：我已核实无课";
   status.setText("来源未返回部分周。仅勾选你已核实无课的周；未确认的周保留为未知。");
-  LinearLayout fields=UiKit.col(this);
+  LinearLayout fields=UiKit.group(this);
+  fields.setBackground(UiKit.outlined(this,UiKit.SURFACE_2,20,UiKit.LINE));
   CheckBox[] boxes=new CheckBox[labels.length];
   for(int i=0;i<labels.length;i++){
-   CheckBox box=new CheckBox(this);
+   if(i>0)fields.addView(UiKit.divider(this));
+   CheckBox box=UiKit.check(new CheckBox(this));
    box.setText(labels[i]);
-   box.setTextColor(UiKit.INK);
-   box.setButtonTintList(android.content.res.ColorStateList.valueOf(UiKit.BRAND));
    box.setChecked(true);
    fields.addView(box);
    boxes[i]=box;

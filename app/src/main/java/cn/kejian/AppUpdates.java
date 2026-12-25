@@ -53,6 +53,8 @@ final class AppUpdates {
  static Release parse(JSONObject result, String repository, String installed) throws IOException {
   String tag = result.optString("tag_name");
   if (result.optBoolean("draft") || result.optBoolean("prerelease")) return null;
+  if ("Kejian_Preview".equals(tag) && "TuYun0906/Kejian".equals(repository)
+    && !UpdateVersion.isNewer("0.8.12", installed)) return null;
   if (!tag.matches("v?[0-9]{1,9}\\.[0-9]{1,9}\\.[0-9]{1,9}")) {
    throw new IOException("Invalid release tag");
   }
@@ -66,7 +68,7 @@ final class AppUpdates {
      && "uploaded".equals(asset.optString("state"))
      && expected.equals(asset.optString("browser_download_url"))) {
     String notes = result.isNull("body") ? "" : result.optString("body");
-    return new Release(tag, notes.substring(0, Math.min(notes.length(), 2000)), expected);
+    return new Release(tag, notes, expected);
    }
   }
   throw new IOException("Release APK unavailable");

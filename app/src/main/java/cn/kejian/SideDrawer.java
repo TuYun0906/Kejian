@@ -1,50 +1,77 @@
 package cn.kejian;
-import android.app.*;
-import android.content.*;
+
+import android.animation.ValueAnimator;
+import android.app.Activity;
+import android.app.Dialog;
+import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
-import android.view.*;
-import android.widget.*;
+import android.view.Gravity;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 
 final class SideDrawer extends Dialog {
+ private final Activity activity;
  private final View panel;
  private boolean closing;
- private android.animation.ValueAnimator shade;
+ private ValueAnimator shade;
  private float dim;
- SideDrawer(Activity activity,View content){
+
+ SideDrawer(Activity activity, View content) {
   super(activity);
-  panel=content;
+  this.activity = activity;
+  this.panel = content;
   setContentView(content);
-  Window window=getWindow();
-  window.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
-  window.setGravity(Gravity.RIGHT|Gravity.TOP);
-  window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-  window.setDimAmount(0);window.setWindowAnimations(0);
+  Window window = getWindow();
+  if (window != null) {
+   window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+   window.setGravity(Gravity.RIGHT | Gravity.TOP);
+   window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+   window.setDimAmount(0);
+   window.setWindowAnimations(0);
+  }
   setCanceledOnTouchOutside(true);
  }
- @Override public void show(){
+
+ @Override public void show() {
   super.show();
-  int width=Math.min(UiKit.dp(getContext(),360),(int)(getContext().getResources().getDisplayMetrics().widthPixels*.78f));
-  getWindow().setLayout(width,-1);
-  fade(.38f,280);
+  Window window = getWindow();
+  if (window == null) return;
+  int width = Math.min(UiKit.dp(activity, 360),
+   (int) (activity.getResources().getDisplayMetrics().widthPixels * .80f));
+  window.setLayout(width, -1);
+  fade(.32f, 300);
   panel.setTranslationX(width);
-  panel.animate().translationX(0).setDuration(280).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+  panel.animate().translationX(0).setDuration(320).setInterpolator(UiKit.ENTER).start();
  }
- private void fade(float target,int duration){
-  if(shade!=null)shade.cancel();
-  shade=android.animation.ValueAnimator.ofFloat(dim,target);
+
+ private void fade(float target, int duration) {
+  if (shade != null) shade.cancel();
+  shade = ValueAnimator.ofFloat(dim, target);
   shade.setDuration(duration);
-  shade.setInterpolator(new android.view.animation.DecelerateInterpolator());
-  shade.addUpdateListener(frame->{
-   dim=(float)frame.getAnimatedValue();
-   if(getWindow()!=null)getWindow().setDimAmount(dim);
+  shade.setInterpolator(target > dim ? UiKit.ENTER : UiKit.EXIT);
+  shade.addUpdateListener(frame -> {
+   dim = (float) frame.getAnimatedValue();
+   Window window = getWindow();
+   if (window != null) window.setDimAmount(dim);
   });
   shade.start();
  }
- @Override public void dismiss(){
-  if(closing)return;
-  closing=true;
-  fade(0,200);
-  panel.animate().translationX(Math.max(panel.getWidth(),UiKit.dp(getContext(),320))).setDuration(200)
-   .withEndAction(()->{try{super.dismiss();}finally{closing=false;}}).start();
+
+ @Override public void dismiss() {
+  if (closing) return;
+  if (activity.isFinishing() || activity.isDestroyed() || !isShowing()) {
+   try { super.dismiss(); } catch (RuntimeException ignored) {}
+   return;
+  }
+  closing = true;
+  fade(0, 200);
+  panel.animate().translationX(Math.max(panel.getWidth(), UiKit.dp(activity, 320)))
+   .setDuration(200).setInterpolator(UiKit.EXIT)
+   .withEndAction(() -> {
+    try { super.dismiss(); }
+    catch (RuntimeException ignored) {}
+    finally { closing = false; }
+   }).start();
  }
 }

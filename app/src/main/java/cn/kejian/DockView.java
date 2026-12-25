@@ -2,7 +2,7 @@ package cn.kejian;
 import android.content.*;import android.graphics.*;import android.view.*;import android.animation.*;
 public final class DockView extends View {
  public interface Selected {void select(int tab,float from,long pressedAt);}
- private final Paint p=new Paint(3);
+ private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
  private final ArgbEvaluator highlightColors=new ArgbEvaluator();
  private final Selected action;
  private final int selected;
@@ -32,7 +32,6 @@ public final class DockView extends View {
   iconMotion.start();
  }
 
-
  public DockView(Context c,int tab,float initial,int[] tabs,long pressTime,Selected action){
   super(c);
   this.action=action;
@@ -42,6 +41,14 @@ public final class DockView extends View {
   touchSlop=ViewConfiguration.get(c).getScaledTouchSlop();
   position=initial<0?Math.max(0,selected):clamp(initial);
   setContentDescription("底部导航：今日、课表、备忘、更多，可拖动切换");
+  p.setStrokeCap(Paint.Cap.ROUND);
+  p.setStrokeJoin(Paint.Join.ROUND);
+  setOutlineProvider(new ViewOutlineProvider(){
+   @Override public void getOutline(View view,Outline outline){
+    outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),view.getHeight()/2f);
+   }
+  });
+  UiKit.lift(this,UiKit.dark?0:6);
   settle();
   if(pressTime>0&&selected>=0)jump(selected,pressTime,true);
  }
@@ -65,31 +72,48 @@ public final class DockView extends View {
  }
  @Override protected void onDraw(Canvas c){
   float density=getResources().getDisplayMetrics().density,w=getWidth(),h=getHeight(),cell=cellWidth();
-  p.setColor(UiKit.SURFACE);c.drawRoundRect(0,0,w,h,h/2,h/2,p);
+  p.setStyle(Paint.Style.FILL);
+  p.setColor(UiKit.SURFACE);
+  c.drawRoundRect(0,0,w,h,h/2,h/2,p);
+  float border=(UiKit.dark?1f:.6f)*density;
+  p.setStyle(Paint.Style.STROKE);
+  p.setStrokeWidth(border);
+  p.setColor(UiKit.LINE);
+  c.drawRoundRect(border/2,border/2,w-border/2,h-border/2,h/2,h/2,p);
+
   float x=inset()+position*cell;
+  float pillInset=(dragging?4f:5f)*density;
+  p.setStyle(Paint.Style.FILL);
   p.setColor(UiKit.tint(UiKit.BRAND));
   boolean showHighlight=selected>=0||pointer!=MotionEvent.INVALID_POINTER_ID;
-  if(showHighlight)c.drawRoundRect(x,5*density,x+cell,h-5*density,h/2,h/2,p);
+  if(showHighlight)c.drawRoundRect(x,pillInset,x+cell,h-pillInset,h/2,h/2,p);
+
   for(int slot=0;slot<tabs.length;slot++){
    int i=tabs[slot];
    float cx=inset()+(slot+.5f)*cell;
    float phase=slot==jumping?jumpPhase:1;
    float altitude=(float)Math.pow(Math.sin(Math.PI*phase),1.25);
-   float cy=(19-7*altitude)*density;
+   float cy=h*.35f-6.5f*altitude*density;
    float coverage=showHighlight?Math.max(0,1-Math.abs(position-slot)):0;
    float blend=coverage*coverage*(3-2*coverage);
    int color=(Integer)highlightColors.evaluate(blend,UiKit.MUTED,UiKit.accentText());
    float morph=slot!=selected?0:slot==jumping&&switching?Math.max(0,Math.min(1,(phase-.20f)/.49f)):1;
    if(morph<1)drawIconLayer(c,i,cx,cy,density,color,1-morph,false,.82f+.18f*(1-morph));
    if(morph>0)drawIconLayer(c,i,cx,cy,density,color,morph,true,.82f+.18f*morph);
-   p.setColor(color);p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(11*density);
-   c.drawText(i==0?"今日":i==1?"课表":i==2?"备忘":"更多",cx,45*density,p);
+   p.setColor(color);
+   p.setAlpha(255);
+   p.setStyle(Paint.Style.FILL);
+   p.setTextAlign(Paint.Align.CENTER);
+   p.setTextSize(11*density);
+   p.setTypeface(UiKit.font(blend>.5f?600:500));
+   c.drawText(i==0?"今日":i==1?"课表":i==2?"备忘":"更多",cx,h*.78f,p);
   }
  }
  private void drawIconLayer(Canvas c,int i,float cx,float cy,float density,int color,float opacity,boolean active,float scale){
   c.save();c.scale(scale,scale,cx,cy);
   p.setColor(color);p.setAlpha(Math.round(255*opacity));
   p.setStrokeWidth(1.8f*density);p.setStyle(Paint.Style.STROKE);
+  p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);
   if(active){
    p.setStyle(Paint.Style.FILL);
    if(i==0){
@@ -113,7 +137,30 @@ public final class DockView extends View {
      c.drawLine(cx-3*density,cy+2*density,cx+2*density,cy+2*density,p);
     }
    }
-  }else{if(i==0){c.drawLine(cx-5*density,cy-6*density,cx+5*density,cy-6*density,p);c.drawLine(cx-5*density,cy+6*density,cx+5*density,cy+6*density,p);c.drawLine(cx-5*density,cy-6*density,cx+5*density,cy+6*density,p);c.drawLine(cx+5*density,cy-6*density,cx-5*density,cy+6*density,p);}else if(i==3){p.setStyle(Paint.Style.FILL);for(int tile=0;tile<4;tile++){float tx=cx+((tile%2)*2-1)*4.4f*density,ty=cy+((tile/2)*2-1)*4.4f*density;float side=3.3f*density;c.save();if(tile==1)c.rotate(45,tx,ty);c.drawRoundRect(tx-side,ty-side,tx+side,ty+side,density,density,p);c.restore();}}else if(i==2){c.drawRoundRect(cx-6*density,cy-7*density,cx+6*density,cy+7*density,2*density,2*density,p);c.drawLine(cx-3*density,cy,cx+3*density,cy,p);c.drawLine(cx-3*density,cy+3*density,cx+3*density,cy+3*density,p);}else{c.drawRoundRect(cx-7*density,cy-6*density,cx+7*density,cy+7*density,2*density,2*density,p);c.drawLine(cx-7*density,cy-2*density,cx+7*density,cy-2*density,p);}}
+  }else{
+   if(i==0){
+    c.drawLine(cx-5*density,cy-6*density,cx+5*density,cy-6*density,p);
+    c.drawLine(cx-5*density,cy+6*density,cx+5*density,cy+6*density,p);
+    c.drawLine(cx-5*density,cy-6*density,cx+5*density,cy+6*density,p);
+    c.drawLine(cx+5*density,cy-6*density,cx-5*density,cy+6*density,p);
+   }else if(i==3){
+    p.setStyle(Paint.Style.FILL);
+    for(int tile=0;tile<4;tile++){
+     float tx=cx+((tile%2)*2-1)*4.4f*density,ty=cy+((tile/2)*2-1)*4.4f*density;
+     float side=3.3f*density;
+     c.save();if(tile==1)c.rotate(45,tx,ty);
+     c.drawRoundRect(tx-side,ty-side,tx+side,ty+side,density,density,p);
+     c.restore();
+    }
+   }else if(i==2){
+    c.drawRoundRect(cx-6*density,cy-7*density,cx+6*density,cy+7*density,2*density,2*density,p);
+    c.drawLine(cx-3*density,cy,cx+3*density,cy,p);
+    c.drawLine(cx-3*density,cy+3*density,cx+3*density,cy+3*density,p);
+   }else{
+    c.drawRoundRect(cx-7*density,cy-6*density,cx+7*density,cy+7*density,2*density,2*density,p);
+    c.drawLine(cx-7*density,cy-2*density,cx+7*density,cy-2*density,p);
+   }
+  }
   p.setAlpha(255);p.setStyle(Paint.Style.FILL);c.restore();
  }
  @Override public boolean onTouchEvent(MotionEvent event){
