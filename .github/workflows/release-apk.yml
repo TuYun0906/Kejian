@@ -29,7 +29,7 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: chmod +x gradlew && ./gradlew :app:assembleDebug --no-daemon
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk kejian-0.8.29.apk
       - name: Upload APK to release
